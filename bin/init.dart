@@ -68,19 +68,27 @@ void main(List<String> args) {
   if (!main.existsSync()) {
     _fail('lib/main.dart not found. Run this from the project root.');
   }
-  final root = app ?? _findRootWidget(main.readAsStringSync());
+  final mainSrc = main.readAsStringSync();
+  final root = app ?? _findRootWidget(mainSrc);
+  // Import from the file that declares the widget (main.dart or elsewhere).
+  String? declaringFile;
+  if (root != null) {
+    declaringFile = _findDeclaringFile(root, main);
+    if (declaringFile == null && app != null) {
+      stderr.writeln('Warning: class $root was not found under lib/. '
+          'Importing it from lib/main.dart; fix the import if needed.');
+    }
+  }
+  final importPath = declaringFile ?? 'main.dart';
 
   final out = File('tool/mirror.dart');
   if (out.existsSync() && !force) {
-    _fail(
-      'tool/mirror.dart already exists. Nothing changed.\n'
-      'Use --force to overwrite it.',
-    );
+    _fail('tool/mirror.dart already exists. Nothing changed.\n'
+        'Use --force to overwrite it.');
   }
 
-  final todo = root == null
-      ? '// TODO: replace MyApp with your root widget.\n'
-      : '';
+  final todo =
+      root == null ? '// TODO: replace MyApp with your root widget.\n' : '';
   final widget = root ?? 'MyApp';
   out.createSync(recursive: true);
   out.writeAsStringSync('''
@@ -88,7 +96,7 @@ void main(List<String> args) {
 // Run: flutter run -d chrome -t tool/mirror.dart
 import 'package:flutter/widgets.dart';
 import 'package:responsive_mirror/responsive_mirror.dart';
-import 'package:$name/main.dart' show $widget;
+import 'package:$name/$importPath' show $widget;
 
 ${todo}void main() => runApp(const ResponsiveMirror(child: $widget()));
 ''');
@@ -114,26 +122,51 @@ ${todo}void main() => runApp(const ResponsiveMirror(child: $widget()));
   }
 }
 
-/// Picks the widget passed to runApp(...), preferring a class declared in
-/// the same file (so wrappers such as ProviderScope are skipped).
-String? _findRootWidget(String src) {
-  final declared = RegExp(
-    r'^\s*(?:abstract\s+)?class\s+([A-Z]\w*)',
-    multiLine: true,
-  ).allMatches(src).map((m) => m.group(1)!).toSet();
-  final call = RegExp(r'runApp\s*\(([\s\S]*?)\)\s*;').firstMatch(src);
+final _classDecl = RegExp(
+    r'^\s*(?:abstract\s+|final\s+|base\s+)*class\s+([A-Z]\w*)',
+    multiLine: true);
+
+/// Dart files under lib/, as paths relative to lib/ with forward slashes.
+Iterable<File> _libFiles() => Directory('lib')
+    .listSync(recursive: true)
+    .whereType<File>()
+    .where((f) => f.path.endsWith('.dart'));
+
+String _relToLib(File f) {
+  final p = f.path.replaceAll('\\', '/');
+  return p.startsWith('lib/') ? p.substring(4) : p;
+}
+
+/// The file under lib/ that declares [cls], preferring lib/main.dart.
+String? _findDeclaringFile(String cls, File main) {
+  bool declares(File f) =>
+      _classDecl.allMatches(f.readAsStringSync()).any((m) => m.group(1) == cls);
+  if (declares(main)) return 'main.dart';
+  final hits = _libFiles().where(declares).map(_relToLib).toList()..sort();
+  return hits.isEmpty ? null : hits.first;
+}
+
+/// Picks the widget passed to runApp(...). Classes declared anywhere in
+/// lib/ count, so wrappers such as ProviderScope are skipped.
+String? _findRootWidget(String mainSrc) {
+  final declared = <String>{};
+  for (final f in _libFiles()) {
+    for (final m in _classDecl.allMatches(f.readAsStringSync())) {
+      declared.add(m.group(1)!);
+    }
+  }
+  final call = RegExp(r'runApp\s*\(([\s\S]*?)\)\s*;').firstMatch(mainSrc);
   final body = call?.group(1) ?? '';
-  final used = RegExp(
-    r'(?:const\s+|new\s+)?([A-Z]\w*)\s*\(',
-  ).allMatches('$body(').map((m) => m.group(1)!);
+  final used = RegExp(r'(?:const\s+|new\s+)?([A-Z]\w*)\s*\(')
+      .allMatches('$body(')
+      .map((m) => m.group(1)!);
   for (final c in used) {
     if (declared.contains(c)) return c;
   }
-  final plain = RegExp(
-    r'^\s*class\s+(\w+)\s+extends\s+(?:Stateless|Stateful)Widget',
-    multiLine: true,
-  ).firstMatch(src)?.group(1);
-  return plain;
+  return RegExp(r'^\s*class\s+(\w+)\s+extends\s+(?:Stateless|Stateful)Widget',
+          multiLine: true)
+      .firstMatch(mainSrc)
+      ?.group(1);
 }
 
 Never _fail(String msg) {
