@@ -1,3 +1,10 @@
+## 0.4.2
+
+* Docs only, no code changes. The README now installs from pub.dev instead
+  of a Git URL, has a clearer 3-step quick start, notes GetX up front, links
+  GitHub and pub.dev, and uses absolute screenshot URLs so images show on
+  the pub.dev page.
+
 ## 0.4.1
 
 * Isolated mode: PNG export works. A frame is a separate page, so the host
