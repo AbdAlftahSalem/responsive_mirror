@@ -44,7 +44,18 @@ Three steps. Your production code does not change.
 flutter pub add --dev responsive_mirror
 ```
 
-**2. Create a dev-only entry point**, `tool/mirror.dart`:
+**2. Create a dev-only entry point**, `tool/mirror.dart`
+
+This file does **not exist in your project by default**. You have to create it,
+either with one command:
+
+```bash
+dart run responsive_mirror:init
+```
+
+(it finds your root widget in `lib/main.dart`; use `--app MyApp` to name it and
+`--force` to overwrite an existing file), or by hand. Create a `tool` folder
+next to `lib` with a `mirror.dart` file:
 
 ```dart
 import 'package:flutter/widgets.dart';
