@@ -36,24 +36,17 @@ app unchanged (`enabled` defaults to `kDebugMode`).
 
 ## Quick start
 
-Install version 0.4.1 from pub.dev:
+Three steps. Your production code does not change.
+
+**1. Install it as a dev dependency**
 
 ```bash
-flutter pub add --dev responsive_mirror:^0.4.1
+flutter pub add --dev responsive_mirror
 ```
 
-```yaml
-dev_dependencies:
-  responsive_mirror: ^0.4.1
-```
-
-This is a development preview tool, so the installation above uses
-`dev_dependencies`. If your production `lib/` imports the mirror, Dart's
-`depend_on_referenced_packages` lint expects it under `dependencies` instead.
-To keep it dev-only, use a separate development entry point under `tool/`:
+**2. Create a dev-only entry point**, `tool/mirror.dart`:
 
 ```dart
-// tool/mirror.dart
 import 'package:flutter/widgets.dart';
 import 'package:responsive_mirror/responsive_mirror.dart';
 import '../lib/main.dart' show MyApp;
@@ -61,34 +54,41 @@ import '../lib/main.dart' show MyApp;
 void main() => runApp(const ResponsiveMirror(child: MyApp()));
 ```
 
-Run it with `flutter run -d chrome -t tool/mirror.dart`. Your normal production
-entry point stays unchanged. The following examples show the mirror wiring;
-place that wiring in your development entry point when keeping a dev dependency.
+**3. Run it**
 
-Wrap your app and add one line to your `MaterialApp`:
-
-```dart
-import 'package:responsive_mirror/responsive_mirror.dart';
-
-void main() => runApp(const ResponsiveMirror(child: MyApp()));
-
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      // Lets the mirror replay push/pop on every device.
-      // Outside a mirror it returns an inert observer, so it can stay.
-      navigatorObservers: [ResponsiveMirror.navigatorObserverOf(context)],
-      home: const HomePage(),
-    );
-  }
-}
+```bash
+flutter run -d chrome -t tool/mirror.dart     # web
+flutter run -d windows -t tool/mirror.dart    # or linux / macos
 ```
 
-Run it on Windows / Linux / macOS (`flutter run -d windows`) or in Chrome
-(`flutter run -d chrome`).
+You now see your app on four devices. Your normal `lib/main.dart` is untouched
+and release builds never include the mirror.
+
+**Optional: replay navigation on every device.** Add one line to your
+`MaterialApp`. Outside a mirror it is inert, so it can stay in production code
+(if `lib/` imports the package, move it from `dev_dependencies` to
+`dependencies`):
+
+```dart
+MaterialApp(
+  navigatorObservers: [ResponsiveMirror.navigatorObserverOf(context)],
+  home: const HomePage(),
+)
+```
+
+### Does your app use GetX?
+
+If your app uses `GetMaterialApp` (GetX keeps one global navigator key), use
+**isolated mode** on the web. The default mode would render only one device.
+
+```dart
+void main() => runApp(
+      const ResponsiveMirror(mode: MirrorMode.isolated, child: MyApp()),
+    );
+```
+
+Run it with `flutter run -d chrome -t tool/mirror.dart`. See
+[Isolated mode](#isolated-mode-web) below.
 
 ### Languages and themes side by side
 
