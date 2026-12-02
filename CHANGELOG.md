@@ -1,3 +1,14 @@
+## 0.5.0
+
+* New command: `dart run responsive_mirror:init` creates `tool/mirror.dart`
+  for you. It reads the package name from `pubspec.yaml`, finds your root
+  widget in `lib/main.dart` (skipping wrappers such as `ProviderScope`), and
+  never overwrites an existing file unless you pass `--force`. `--app Name`
+  picks the widget yourself. It stops with a clear message outside a Flutter
+  project.
+* Docs: the Quick start now says plainly that `tool/mirror.dart` does not
+  exist by default and must be created, with the command or by hand.
+
 ## 0.4.2
 
 * Docs only, no code changes. The README now installs from pub.dev instead
